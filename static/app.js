@@ -921,10 +921,20 @@ function missingAwardsNote(filter) {
     const row = el('div', { class: 'missing-row' },
       el('b', {}, p.id),
       p.shortName && p.shortName !== p.id ? ` ${p.shortName}` : '', ' — ');
+    const forced = !!(CFG.overrides[p.id] || {}).forceActive;
     if (!p.inDashboard) {
       row.append('only in the transaction detail export; without budget rows '
         + 'there are no balances to project. Re-export the PI Dashboard with '
         + 'this project included.');
+      if (forced) {
+        // no card to untick it on — offer the undo here instead
+        row.append(' It is still marked “treat as active” from before. ',
+          el('button', {
+            class: 'btn btn-x',
+            title: 'Stop treating this award as active (its renewal has its own account now)',
+            onclick: () => setForceActive(p, false),
+          }, 'Stop treating as active'));
+      }
     } else {
       const why = p.status.toLowerCase() !== 'active'
         ? `the export marks it “${p.status}”${p.end ? ` (ended ${p.end})` : ''}`
@@ -1003,17 +1013,41 @@ function renderPortfolio() {
     card.append(el('div', { class: 'card-head' },
       el('h3', {}, p.shortName),
       forced
-        ? el('span', {
+        ? el('button', {
             class: 'status-chip kept',
+            type: 'button',
             title: `The export says “${p.status}”`
               + (p.end && p.end < DATA.today ? `, ended ${p.end}` : '')
-              + ' — kept active by you (untick "Treat as active" below to undo)',
-          }, 'Kept active')
+              + ' — kept active by you. Click to stop treating it as active '
+              + '(when the renewal has arrived as its own account, say).',
+            onclick: () => setForceActive(p, false),
+          }, 'Kept active ✕')
         : el('span', { class: 'status-chip' + (active ? '' : ' closed') }, p.status)));
     // full-width so it can run under the status chip without wrapping
     card.append(el('div', { class: 'proj-id' },
       `${p.id} · ${p.start ?? '?'} → ${p.end ?? '?'}`,
       p.faRate != null ? ` · F&A ${fmtPct(p.faRate)}${p.faSource === 'inferred' ? ' (est.)' : ''}` : ''));
+
+    // late year-by-year renewals: the export can say "closed" (or carry a
+    // past end date) while the next increment is simply late — one tick
+    // keeps the award in the summary, projections, and defaults. Up here,
+    // right under the status, so unticking it is as easy as ticking it was
+    // (once the renewal arrives as a new account, the old one is done).
+    const looksClosed = p.status.toLowerCase() !== 'active'
+      || (p.end && p.end.slice(0, 7) < DATA.today.slice(0, 7));
+    if (looksClosed) {
+      card.append(el('label', { class: 'check keep-active' },
+        el('input', {
+          type: 'checkbox', checked: forced || null,
+          onchange: (e) => setForceActive(p, e.target.checked),
+        }),
+        ' Treat as active — the export '
+        + (p.status.toLowerCase() !== 'active'
+          ? `marks this “${p.status}”` : `says it ended ${p.end}`)
+        + (forced
+          ? '. Untick once the renewal has its own account.'
+          : ', but a late renewal looks exactly like this.')));
+    }
 
     if (tf !== null) {
       const daysLeft = Math.max(0, Math.round((Date.parse(p.end) - Date.parse(DATA.today)) / 86400000));
@@ -1202,23 +1236,6 @@ function renderPortfolio() {
       card.append(el('div', { class: 'spark-block' },
         el('div', { class: 'spark-title' }, "Who's on this grant"),
         el('div', { class: 'burn-line' }, 'No salaries charged in the export window.')));
-    }
-
-    // late year-by-year renewals: the export can say "closed" (or carry a
-    // past end date) while the next increment is simply late — one tick
-    // keeps the award in the summary, projections, and defaults
-    const looksClosed = p.status.toLowerCase() !== 'active'
-      || (p.end && p.end.slice(0, 7) < curMonth);
-    if (looksClosed) {
-      card.append(el('label', { class: 'check keep-active' },
-        el('input', {
-          type: 'checkbox', checked: forced || null,
-          onchange: (e) => setForceActive(p, e.target.checked),
-        }),
-        ' Treat as active — the export '
-        + (p.status.toLowerCase() !== 'active'
-          ? `marks this “${p.status}”` : `says it ended ${p.end}`)
-        + ', but a late renewal looks exactly like this.'));
     }
 
     // manually entered future funding (persists in config.json; feeds the
@@ -2059,12 +2076,15 @@ function effectiveEnd(p) {
 
 function setForceActive(p, on) {
   const ov = CFG.overrides[p.id] || (CFG.overrides[p.id] = {});
-  ov.forceActive = on || null;
   // a late renewal usually means another year: default the projection end a
   // year past the recorded end — visible and editable as "new end" on the card
-  if (on && !ov.expectedEnd && p.end && p.end.slice(0, 7) < DATA.today.slice(0, 7)) {
-    ov.expectedEnd = monthAdd(p.end.slice(0, 7), 12);
-  }
+  const autoEnd = p.end && p.end.slice(0, 7) < DATA.today.slice(0, 7)
+    ? monthAdd(p.end.slice(0, 7), 12) : null;
+  if (on && !ov.expectedEnd && autoEnd) ov.expectedEnd = autoEnd;
+  // undoing drops that default again (a "new end" the user typed stays), so
+  // the award goes back to exactly what the export says about it
+  if (!on && ov.forceActive && ov.expectedEnd === autoEnd) ov.expectedEnd = null;
+  ov.forceActive = on || null;
   save(); renderAll();
 }
 

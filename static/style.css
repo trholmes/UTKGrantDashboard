@@ -161,6 +161,10 @@ tr.filtered-out { opacity: 0.45; }
 }
 .status-chip.closed { opacity: 0.7; }
 .status-chip.kept { border-color: var(--series-1); color: var(--series-1); }
+button.status-chip.kept {
+  font: inherit; font-size: 11px; background: var(--surface); cursor: pointer;
+}
+button.status-chip.kept:hover { background: var(--series-1); color: var(--surface); }
 label.keep-active { display: block; }
 
 /* why an award is absent from the portfolio summary */
