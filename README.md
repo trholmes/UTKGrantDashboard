@@ -1,7 +1,78 @@
 # UTKGrantDashboard
 
-A **local-only** budget dashboard for PIs. It reads the CSV exports you can
-already pull from the university reporting system, and gives you:
+A **local-only** budget dashboard for UTK PIs: every award's budget vs.
+spent vs. remaining, burn rates and runway, automatic overspend flags, a
+charge lookup, and hiring/departure what-ifs — all from the exports the
+university reporting system already gives you. Nothing leaves your
+machine, and nothing needs installing beyond Python.
+
+## Quick start for UTK faculty
+
+**You don't need to find, export, or rename anything before you start.**
+Open the dashboard first; it walks you through getting your data from
+inside the page.
+
+1. **Get the code.** Click the green **Code ▾ → Download ZIP** button on
+   GitHub and extract the ZIP somewhere handy (Desktop, Documents). Or
+   `git clone` it, if that's your habit.
+
+2. **Open the dashboard.**
+   * **Mac:** double-click `Start Dashboard.command`. (If macOS says it
+     can't be opened because it's from the internet, right-click it and
+     choose *Open* — once.) Python 3 is already on your Mac; if a dialog
+     offers to install *command line developer tools*, say yes.
+   * **Windows:** install Python 3 once from
+     [python.org](https://www.python.org/downloads/windows/), ticking
+     **Add python.exe to PATH** on the installer's first screen. Then
+     double-click `Start Dashboard.bat`. See [Windows, without a
+     terminal](#windows-without-a-terminal) for the details.
+   * **Terminal, any OS:** `python3 dashboard.py`.
+
+   Your browser opens to `http://127.0.0.1:8787` — a page served only to
+   your own computer.
+
+3. **Get your data from inside the page.** With no exports yet, the
+   page is mostly empty and the **Get fresh data** panel (at the bottom,
+   or via the header button) is already expanded. It has two steps:
+   * **Step 1 — Open PI Dashboard ↗** opens Oracle Analytics on the
+     right report. Go to the **Project Summary** tab, enter your name in
+     *Project PI / Manager*, and export the table as CSV
+     (Export → Data → CSV). When the file lands in your Downloads folder,
+     the dashboard notices and imports it for you.
+   * **Step 2 — Download detail report CSV** is one click: the page has
+     read your project numbers from step 1, built the link, and set the
+     date window. Your browser downloads the transaction-level report and
+     the dashboard imports that too.
+
+   That's it — the page fills in with your awards. The detail export is
+   large and takes a minute or two to read the first time; the header
+   shows progress.
+
+Later, to refresh: open **Get fresh data** from the header button and
+repeat the two steps. Step 2 defaults to *Just what's new*, so a top-up is
+quick. Nothing needs renaming or deleting; old files can stay.
+
+A few things worth knowing on day one:
+
+* **Nothing travels.** The server is reachable only from your machine,
+  makes no outbound requests, and your exports sit in a git-ignored
+  `data/` folder. Details under [Security model](#security-model).
+* **Step 1 is a few clicks in Oracle; step 2 is one click.** The PI
+  Dashboard export can't be scripted, so you drive that one by hand. The
+  detail report can be, so the page does it.
+* **You must be logged into the reporting system** in some browser tab
+  for the step-2 link to work. If nothing downloads (Safari, especially),
+  expand *Nothing downloaded, or using Safari?* under step 2 for a
+  bookmarklet and the raw URL.
+* **Already have the CSVs?** Dropping them in `data/` and clicking
+  **Reload data** works too — see [Getting the data](#getting-the-data).
+
+## What you get
+
+![The dashboard, showing fictional demo data](docs/screenshot.png)
+
+*(Fictional demo data — regenerate this view with
+`python3 demo/make_demo_data.py && python3 dashboard.py --data demo/data`.)*
 
 * **Portfolio view** — every award with budget vs. spent vs. remaining by
   category, spending pace vs. time elapsed, monthly burn rate, and runway.
@@ -29,10 +100,9 @@ already pull from the university reporting system, and gives you:
   The ✕ by a name removes them; a payroll person stays removed across
   reloads until you click *Restore* under the table.
 
-![The dashboard, showing fictional demo data](docs/screenshot.png)
-
-*(Fictional demo data — regenerate this view with
-`python3 demo/make_demo_data.py && python3 dashboard.py --data demo/data`.)*
+Looking after several PIs' grants — a business office, a department
+manager? See [Several PIs on one machine](#several-pis-on-one-machine):
+each PI gets a folder inside `data/` and the header grows a PI menu.
 
 ## Security model
 
@@ -58,28 +128,18 @@ This is the part to check before trusting it with financial data:
   (macOS ships with this). The whole tool is a few files of readable
   Python/JS — audit it yourself.
 
-## Quick start
+## Running it
 
-1. Clone this repo (or download it).
-2. Put your CSV exports in the `data/` folder (see below).
-3. Run:
+`python3 dashboard.py` serves the page and opens your browser to
+`http://127.0.0.1:8787`. `Start Dashboard.command` (Mac) and
+`Start Dashboard.bat` (Windows) do exactly that on a double-click. Useful
+flags: `--no-browser`, `--port`, `--data <folder>`, `--no-inbox`.
 
-   ```
-   python3 dashboard.py
-   ```
-
-   or double-click `Start Dashboard.command` (Mac) / `Start Dashboard.bat`
-   (Windows). Your browser opens to `http://127.0.0.1:8787`.
-
-4. When you have fresh exports, drop them in `data/` and click
-   **Reload data** in the page header. A big detail export takes a while
-   to read; the header shows which file is being read and how far along
-   it is, and a reload that brings no new detail export is instant (each
-   detail file is parsed once and remembered).
-
-Looking after several PIs' grants — a business office, a department
-manager? See [Several PIs on one machine](#several-pis-on-one-machine):
-each PI gets a folder inside `data/` and the header grows a PI menu.
+When new exports arrive — whether the page imported them or you dropped
+them in `data/` yourself — click **Reload data** in the page header. A big
+detail export takes a while to read; the header shows which file is being
+read and how far along it is, and a reload that brings no new detail
+export is instant (each detail file is parsed once and remembered).
 
 ### Windows, without a terminal
 
@@ -93,10 +153,11 @@ For a business office on Windows machines, this is the whole setup:
 2. **Download this repo** with the green **Code ▾ → Download ZIP** button
    on GitHub, and extract the ZIP somewhere handy (Desktop, Documents).
    Extract it — don't run from inside the ZIP window.
-3. Put the CSV exports in the `data` folder inside it.
-4. **Double-click `Start Dashboard.bat`.** A small black window stays
+3. **Double-click `Start Dashboard.bat`.** A small black window stays
    open while the dashboard runs, and your browser opens to the page.
    Close that window (or press Ctrl-C in it) to stop.
+4. Get the exports from inside the page, under **Get fresh data** — the
+   same two steps as in the [quick start](#quick-start-for-utk-faculty).
 
 Notes:
 
@@ -121,10 +182,12 @@ too). A file in `data/` or in Downloads that is *not* one of the two
 exports is never ignored quietly: the page names it and says why — an
 Excel workbook, the Award Summary tab, an unrelated CSV.
 
-**The short version:** open **Get fresh data** in the dashboard header. It
-builds a link that downloads the detail report for your projects in one
-click, and imports the file into `data/` when it lands. The instructions
-below explain what that link does, and how to get the same result by hand.
+**The short version** is the [quick start](#quick-start-for-utk-faculty)
+above: open **Get fresh data** in the dashboard header, and the page
+opens the PI Dashboard for you, then builds a one-click link for the
+detail report and imports each file into `data/` when it lands. This
+section explains what each export is, what that link does, and how to get
+the same result by hand if you'd rather.
 
 ### 1. PI Dashboard export — required
 
@@ -359,9 +422,9 @@ Reconciliation.bat` — see [its README](salary_reconciliation/README.md).
 
 ## Sharing with a colleague
 
-Point them at this repo. They clone it, export their own two reports into
-`data/`, and run the same command. Nothing about your data travels with the
-repo.
+Point them at this repo. They download it, double-click the launcher, and
+pull their own two exports from inside the page, as in the quick start.
+Nothing about your data travels with the repo.
 
 ## Adapting this for another institution
 
